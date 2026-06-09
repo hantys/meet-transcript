@@ -1,0 +1,12 @@
+node_modules/
+server/node_modules/
+coverage/
+test-results/
+playwright-report/
+e2e/.pw-meet-profile/
+*.db
+*.db-wal
+*.db-shm
+meeting-*.md
+meeting-*.json
+.DS_Store

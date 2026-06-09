@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meet Transcript</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      width: 320px;
+      padding: 16px;
+      color: #1a1a1a;
+      background: #fafafa;
+    }
+    h1 { font-size: 16px; margin-bottom: 12px; }
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.ok { background: #22c55e; }
+    .dot.warn { background: #f59e0b; }
+    .dot.err { background: #ef4444; }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #666;
+      line-height: 1.4;
+    }
+    button {
+      margin-top: 12px;
+      width: 100%;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111;
+    }
+    button.secondary:hover { background: #d1d5db; }
+    code {
+      font-size: 11px;
+      background: #f3f4f6;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Meet Transcript</h1>
+
+  <div class="status-row">
+    <span id="server-dot" class="dot err"></span>
+    <span id="server-status">Verificando servidor...</span>
+  </div>
+
+  <div class="status-row">
+    <span id="capture-dot" class="dot warn"></span>
+    <span id="capture-status">Aguardando reunião...</span>
+  </div>
+
+  <div class="card">
+    <div>Linhas salvas: <strong id="lines-count">0</strong></div>
+    <div>Reunião ID: <strong id="meeting-id">—</strong></div>
+    <div>Região CC: <strong id="region-status">—</strong></div>
+  </div>
+
+  <button id="refresh-btn" class="secondary">Atualizar status</button>
+  <button id="toggle-btn">Parar captura</button>
+  <button id="open-viewer-btn" class="secondary">Abrir transcrições</button>
+
+  <p class="hint">
+    Ative as legendas (CC) no Google Meet. O servidor deve estar rodando:
+    <code>npm run server</code>
+  </p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

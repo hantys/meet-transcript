@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meet Transcript</title>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-brand">
+        <span class="header-logo" aria-hidden="true">MT</span>
+        <div>
+          <h1 class="header-title">Meet Transcript</h1>
+          <p class="header-sub">Transcrições capturadas do Google Meet</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <span id="server-dot" class="status-dot" data-state="loading"></span>
+        <span id="server-label">Conectando...</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar" aria-label="Lista de reuniões">
+        <div class="sidebar-head">
+          <h2>Reuniões</h2>
+          <button type="button" id="refresh-meetings" class="icon-btn" title="Atualizar lista" aria-label="Atualizar lista">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.65 2.35A6.5 6.5 0 0 0 1.5 6.5H3m10 3.5a6.5 6.5 0 0 1-12.15 4.15L1.5 9.5H3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+        <ul id="meeting-list" class="meeting-list" role="listbox" aria-label="Reuniões disponíveis"></ul>
+        <p id="meetings-empty" class="sidebar-empty" hidden>Nenhuma reunião gravada ainda. Entre numa call do Meet com a extensão ativa.</p>
+      </aside>
+
+      <main class="main">
+        <div id="no-selection" class="empty-state">
+          <p class="empty-title">Selecione uma reunião</p>
+          <p class="empty-desc">Escolha uma reunião na lista para ver a transcrição capturada.</p>
+        </div>
+
+        <div id="viewer" class="viewer" hidden>
+          <div class="viewer-head">
+            <div>
+              <h2 id="meeting-title" class="viewer-title">—</h2>
+              <p id="meeting-meta" class="viewer-meta">—</p>
+            </div>
+            <span id="live-badge" class="live-badge" hidden>ao vivo</span>
+          </div>
+
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab active" role="tab" aria-selected="true">Transcrição ao vivo</button>
+          </div>
+
+          <div id="transcript" class="transcript" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+          <section class="notes" aria-label="Notas">
+            <h3 class="notes-label">Notas</h3>
+            <textarea
+              id="notes-input"
+              class="notes-input"
+              rows="3"
+              placeholder="Adicionar notas à sua transcrição"
+            ></textarea>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
