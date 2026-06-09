@@ -35,6 +35,14 @@ describe('extension layout', () => {
     assert.ok(matches.some((pattern) => pattern.includes('meet.google.com')));
   });
 
+  it('carrega runtime-messaging antes de content.js sem ocultador de legendas', () => {
+    const manifest = JSON.parse(readFileSync(path.join(EXTENSION_DIR, 'manifest.json'), 'utf8'));
+    const scripts = manifest.content_scripts?.flatMap((entry) => entry.js || []) || [];
+    assert.ok(scripts.includes('runtime-messaging.js'));
+    assert.equal(scripts.includes('caption-hider.js'), false);
+    assert.ok(scripts.indexOf('runtime-messaging.js') < scripts.indexOf('content.js'));
+  });
+
   it('não contém arquivos ou pastas com nome reservado pelo Chrome (_*)', () => {
     const reserved = listEntries(EXTENSION_DIR).filter((name) => {
       const base = name.split('/').pop();

@@ -36,6 +36,21 @@ describe('export-format', () => {
     assert.match(md, /\*\*Fim\*\*: 2026-01-01 11:00:00/);
   });
 
+  it('toMarkdown usa id e travessão quando título e código estão ausentes', () => {
+    const meeting = {
+      id: 3,
+      meet_code: null,
+      title: null,
+      url: 'https://meet.google.com/',
+      started_at: '2026-01-01',
+      ended_at: null,
+    };
+    const md = toMarkdown(meeting, []);
+    assert.match(md, /^# Reunião #3/);
+    assert.match(md, /\*\*Código\*\*: —/);
+    assert.match(md, /\*\*Fim\*\*: —/);
+  });
+
   it('toMarkdown formata reunião e legendas', () => {
     const meeting = {
       id: 1,

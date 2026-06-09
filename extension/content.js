@@ -2,7 +2,7 @@ const { MeetCaptionParser: parser } = globalThis;
 const { MeetCaptureLogic: logic } = globalThis;
 const { MeetSidePanel: sidePanelApi } = globalThis;
 const { MeetCcEnabler: ccEnabler } = globalThis;
-const { MeetCaptionHider: captionHider } = globalThis;
+const { MeetRuntimeMessaging: runtimeMessaging } = globalThis;
 
 const state = {
   observer: null,
@@ -19,12 +19,19 @@ const state = {
 let panel = null;
 let statusPollTimer = null;
 let ccEnablerTimer = null;
-let ccUiLockedOff = false;
-let lastCaptionActivityAt = 0;
+let runtimeUnavailable = false;
 const displayLines = [];
 
 function sendMessage(payload) {
-  return chrome.runtime.sendMessage(payload).catch(() => null);
+  if (runtimeUnavailable) return Promise.resolve(null);
+
+  return runtimeMessaging.sendMessage(payload, {
+    onContextInvalidated: () => {
+      runtimeUnavailable = true;
+      stopStatusPoll();
+      stopCapture();
+    },
+  }).catch(() => null);
 }
 
 function resetCaptureSession() {
@@ -105,13 +112,14 @@ function recordDisplayFromPlan(plan) {
   }
 }
 
-function refreshPanelStatus(serverOnline = null) {
+function refreshServerStatus(serverOnline) {
   if (!panel) return;
-  panel.setStatus({
-    serverOnline,
-    capturing: state.capturing,
-    hasCaptionRegion: Boolean(state.region && parser.hasCaptionMarkers(state.region)),
-  });
+  panel.setStatus({ serverOnline });
+}
+
+function refreshCaptureControls() {
+  if (!panel) return;
+  panel.setStatus({ capturing: state.capturing });
 }
 
 function mountPanel() {
@@ -119,10 +127,10 @@ function mountPanel() {
 
   panel = sidePanelApi.createPanel({
     onStop: () => {
-      void endMeetingSession().then(() => refreshPanelStatus());
+      void endMeetingSession().then(() => refreshCaptureControls());
     },
     onResume: () => {
-      void startCapture().then(() => refreshPanelStatus());
+      void startCapture().then(() => refreshCaptureControls());
     },
     onOpenViewer: () => {
       void sendMessage({
@@ -132,7 +140,7 @@ function mountPanel() {
     },
   });
 
-  refreshPanelStatus();
+  refreshCaptureControls();
   return panel;
 }
 
@@ -141,7 +149,7 @@ function startStatusPoll() {
 
   const poll = async () => {
     const server = await sendMessage({ type: 'CHECK_SERVER' });
-    refreshPanelStatus(server?.online ?? false);
+    refreshServerStatus(server?.online ?? false);
   };
 
   void poll();
@@ -154,39 +162,19 @@ function stopStatusPoll() {
   statusPollTimer = null;
 }
 
-function markCaptionActivity() {
-  lastCaptionActivityAt = Date.now();
-}
-
 function manageCcPipeline() {
   if (!state.capturing) return;
 
-  captionHider.hideAllKnown();
-
   const captionsOn = ccEnabler.isCaptionsOn();
-  const hasLiveText = Boolean(state.lastText) || displayLines.length > 0;
-  const staleMs = Date.now() - (lastCaptionActivityAt || state.lastChangeAt || 0);
-
-  if (captionsOn === false && !hasLiveText && staleMs > 8000) {
+  if (captionsOn === false) {
     ccEnabler.tryEnable();
-    ccUiLockedOff = false;
   }
 
   if (!state.region || !parser.hasCaptionMarkers(state.region)) {
     ccEnabler.tryEnable();
     setCaptionRegion(parser.findCaptionRegion());
-    refreshPanelStatus();
     return;
   }
-
-  if (hasLiveText && !ccUiLockedOff) {
-    const result = ccEnabler.tryDisable();
-    if (result.reason === 'already_off' || result.clicked) {
-      ccUiLockedOff = true;
-    }
-  }
-
-  refreshPanelStatus();
 }
 
 function startCcEnablerLoop() {
@@ -267,7 +255,6 @@ async function finalizeIfStable() {
 }
 
 async function applyCaptionPlan(plan) {
-  markCaptionActivity();
   recordDisplayFromPlan(plan);
   syncPanelLines();
 
@@ -305,11 +292,8 @@ function setCaptionRegion(found) {
   state.regionHow = found.how;
   state.lastRegionSearchAt = Date.now();
 
-  captionHider.hideElement(found.region);
-
   if (changed) {
     sendMessage({ type: 'CAPTION_REGION_FOUND', how: found.how });
-    refreshPanelStatus();
   }
 
   return true;
@@ -371,10 +355,7 @@ function startPolling() {
 function stopCapture() {
   state.capturing = false;
   stopCcEnablerLoop();
-  captionHider.stop();
-  ccUiLockedOff = false;
-  lastCaptionActivityAt = 0;
-  refreshPanelStatus();
+  refreshCaptureControls();
 
   if (state.observer) {
     state.observer.disconnect();
@@ -396,21 +377,19 @@ async function startCapture() {
 
   resetCaptureSession();
   state.capturing = true;
-  ccUiLockedOff = false;
-  lastCaptionActivityAt = 0;
+  runtimeUnavailable = false;
 
   setCaptionRegion(parser.findCaptionRegion());
 
   mountPanel();
   startStatusPoll();
-  captionHider.start();
   startCcEnablerLoop();
 
   await ensureMeetingSession();
   startObserver();
   startPolling();
   scanCaptions();
-  refreshPanelStatus();
+  refreshCaptureControls();
 
   return { ok: true, meetingId: state.meetingId };
 }

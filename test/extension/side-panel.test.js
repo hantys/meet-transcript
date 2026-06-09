@@ -49,31 +49,38 @@ describe('side-panel', () => {
     assert.doesNotMatch(html, /<script>/);
   });
 
-  it('atualiza status de servidor e captura', () => {
+  it('estado vazio explica captura via legendas do Meet sem áudio', () => {
+    const { api } = loadSidePanel();
+    const html = api.renderBlocks([]);
+    assert.match(html, /legendas do Meet/);
+    assert.match(html, /sem gravação de áudio/);
+  });
+
+  it('mostra apenas Online ou Offline conforme o servidor', () => {
     const { api, document: doc } = loadSidePanel();
     document = doc;
     const panel = api.createPanel({});
-    panel.setStatus({
-      serverOnline: true,
-      capturing: true,
-      hasCaptionRegion: true,
-    });
-
     const dot = document.querySelector('.mt-status-dot');
     const line = document.querySelector('.mt-status-line');
+
+    panel.setStatus({ serverOnline: true });
     assert.equal(dot.getAttribute('data-state'), 'ok');
-    assert.match(line.textContent, /Servidor online/);
-    assert.match(line.textContent, /Capturando/);
+    assert.equal(line.textContent, 'Online');
+
+    panel.setStatus({ serverOnline: false });
+    assert.equal(dot.getAttribute('data-state'), 'err');
+    assert.equal(line.textContent, 'Offline');
   });
 
-  it('mostra status de ativação automática quando região CC não foi encontrada', () => {
-    const { api } = loadSidePanel();
-    const text = api.buildStatusText({
-      serverOnline: true,
-      capturing: true,
-      hasCaptionRegion: false,
-    });
-    assert.match(text, /Ativando legendas/);
+  it('não altera texto de status ao atualizar apenas captura', () => {
+    const { api, document: doc } = loadSidePanel();
+    document = doc;
+    const panel = api.createPanel({});
+    panel.setStatus({ serverOnline: true });
+
+    const line = document.querySelector('.mt-status-line');
+    panel.setStatus({ capturing: false });
+    assert.equal(line.textContent, 'Online');
   });
 
   it('dispara callbacks de parar e abrir viewer', () => {

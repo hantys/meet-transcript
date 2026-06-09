@@ -13,8 +13,8 @@ const BOOTSTRAP_SCRIPTS = [
   { dir: EXTENSION_PATH, file: 'caption-parser.js' },
   { dir: EXTENSION_PATH, file: 'capture-logic.js' },
   { dir: EXTENSION_PATH, file: 'cc-enabler.js' },
-  { dir: EXTENSION_PATH, file: 'caption-hider.js' },
   { dir: EXTENSION_PATH, file: 'side-panel.js' },
+  { dir: EXTENSION_PATH, file: 'runtime-messaging.js' },
   { dir: EXTENSION_PATH, file: 'content.js' },
 ];
 
@@ -62,7 +62,7 @@ test.describe('Side panel E2E', () => {
     }
   });
 
-  test('legendas nativas do Meet ficam ocultas mas permanecem no DOM', async () => {
+  test('legendas nativas do Meet permanecem visíveis e parseáveis', async () => {
     const context = await chromium.launchPersistentContext('', {
       headless: true,
       args: [
@@ -84,13 +84,11 @@ test.describe('Side panel E2E', () => {
         document.body.insertAdjacentHTML('beforeend', html);
       }, bodyHtml);
 
-      await page.evaluate(() => {
-        globalThis.MeetCaptionHider.hideAllKnown();
-      });
-
       const region = page.locator('[jsname="tgaKEf"]');
       await expect(region).toHaveCount(1);
-      await expect(region).toHaveClass(/meet-transcript-cc-hidden/);
+      await expect(region).toBeVisible();
+      await expect(region).not.toHaveClass(/meet-transcript-cc-hidden/);
+      await expect(page.locator('#meet-transcript-caption-hider')).toHaveCount(0);
 
       const rows = await page.evaluate(() => {
         const found = globalThis.MeetCaptionParser.findCaptionRegion();
@@ -122,7 +120,7 @@ test.describe('Side panel E2E', () => {
       });
       await page.goto('https://meet.google.com/', { waitUntil: 'domcontentloaded' });
       await page.addScriptTag({ path: path.join(FIXTURES_PATH, 'chrome-mock.js') });
-      for (const file of ['caption-parser.js', 'capture-logic.js', 'cc-enabler.js', 'caption-hider.js', 'side-panel.js', 'content.js']) {
+      for (const file of ['caption-parser.js', 'capture-logic.js', 'cc-enabler.js', 'side-panel.js', 'runtime-messaging.js', 'content.js']) {
         await page.addScriptTag({ path: path.join(EXTENSION_PATH, file) });
       }
       await page.waitForTimeout(500);

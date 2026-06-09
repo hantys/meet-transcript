@@ -13,27 +13,16 @@
   }
 
   function buildStatusText(status) {
-    const parts = [];
-    if (status.serverOnline === true) parts.push('Servidor online');
-    else if (status.serverOnline === false) parts.push('Servidor offline');
-    else parts.push('Verificando servidor…');
-
-    if (status.capturing === false) parts.push('Captura pausada');
-    else if (status.hasCaptionRegion) parts.push('Capturando');
-    else parts.push('Ativando legendas…');
-
-    return parts.join(' · ');
+    return status.serverOnline === true ? 'Online' : 'Offline';
   }
 
   function serverDotState(status) {
-    if (status.serverOnline === true) return 'ok';
-    if (status.serverOnline === false) return 'err';
-    return 'warn';
+    return status.serverOnline === true ? 'ok' : 'err';
   }
 
   function renderBlocks(lines) {
     if (!lines.length) {
-      return '<p class="mt-transcript-empty">Aguardando legendas… A captura é automática (CC oculto).</p>';
+      return '<p class="mt-transcript-empty">Aguardando legendas do Meet… A transcrição usa as legendas do Google Meet (sem gravação de áudio).</p>';
     }
 
     return lines
@@ -60,7 +49,7 @@
           <span class="mt-status-dot" data-state="warn"></span>
           <span class="mt-brand">Meet Transcript</span>
         </div>
-        <div class="mt-status-line">Verificando servidor…</div>
+        <div class="mt-status-line"></div>
       </header>
       <div class="mt-section-label">Transcrição ao vivo</div>
       <div class="mt-transcript" role="log" aria-live="polite"></div>
@@ -83,18 +72,23 @@
 
     let lines = [];
     let status = {
-      serverOnline: null,
+      serverOnline: false,
       capturing: true,
-      hasCaptionRegion: false,
     };
 
     function setStatus(next) {
       status = { ...status, ...next };
-      statusDot.setAttribute('data-state', serverDotState(status));
-      statusLine.textContent = buildStatusText(status);
-      stopBtn.textContent = status.capturing ? 'Parar' : 'Retomar';
-      stopBtn.classList.toggle('mt-btn--primary', !status.capturing);
-      stopBtn.classList.toggle('mt-btn--danger', status.capturing);
+
+      if ('serverOnline' in next) {
+        statusDot.setAttribute('data-state', serverDotState(status));
+        statusLine.textContent = buildStatusText(status);
+      }
+
+      if ('capturing' in next) {
+        stopBtn.textContent = status.capturing ? 'Parar' : 'Retomar';
+        stopBtn.classList.toggle('mt-btn--primary', !status.capturing);
+        stopBtn.classList.toggle('mt-btn--danger', status.capturing);
+      }
     }
 
     function setLines(nextLines) {

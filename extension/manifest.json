@@ -22,8 +22,8 @@
         "caption-parser.js",
         "capture-logic.js",
         "cc-enabler.js",
-        "caption-hider.js",
         "side-panel.js",
+        "runtime-messaging.js",
         "content.js"
       ],
       "css": ["side-panel.css"],
