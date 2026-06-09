@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EXTENSION_PATH = path.join(__dirname, '..', 'extension');
-const FIXTURE_PATH = path.join(__dirname, '..', 'extension', '__fixtures__', 'captions-jsname.html');
+const FIXTURE_PATH = path.join(__dirname, '..', 'test', 'fixtures', 'extension', 'captions-jsname.html');
 
 test.describe('Extension E2E', () => {
   test('extensão carrega sem erros de manifest', async () => {

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { JSDOM } from 'jsdom';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const EXTENSION_DIR = path.join(__dirname, '..');
+const EXTENSION_DIR = path.join(__dirname, '..', '..', 'extension');
 
 export function loadExtensionModule(filename, exportName) {
   const filePath = path.join(EXTENSION_DIR, filename);

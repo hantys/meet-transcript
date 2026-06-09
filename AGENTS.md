@@ -57,6 +57,9 @@ meet-transcript/
 │   ├── content.js         # Observer, stabilization, capture session
 │   ├── background.js      # HTTP relay to the server
 │   ├── popup.html/js      # Status UI
+├── test/
+│   ├── fixtures/extension/  # Meet DOM HTML snapshots (anonymized)
+│   └── extension/           # Unit tests for extension modules
 ├── server/
 │   ├── package.json       # express, better-sqlite3, cors
 │   ├── index.js           # REST routes + static UI
@@ -168,9 +171,9 @@ E2E tests are **required** for any change that touches capture, the extension, o
 ### Test file organization
 
 ```
-extension/
-  __fixtures__/          # Meet DOM HTML snapshots (anonymized)
-  __tests__/             # *.test.js — parser and content unit tests
+test/
+  fixtures/extension/    # Meet DOM HTML snapshots (anonymized)
+  extension/             # *.test.js — parser and content unit tests
 server/
   __tests__/             # *.test.js — db, routes, export
 e2e/
@@ -251,7 +254,8 @@ npm run test:e2e
 ### Parser (`caption-parser.js`)
 - Keep pure DOM functions with no dependency on `chrome.*`
 - Export via `globalThis.MeetCaptionParser`
-- **Always** add/update tests in `extension/__tests__/caption-parser.test.js` with fixtures in `extension/__fixtures__/`
+- **Always** add/update tests in `test/extension/caption-parser.test.js` with fixtures in `test/fixtures/extension/`
+- **Never** put test folders inside `extension/` — Chrome rejects names starting with `_`
 
 ## Environment variables
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { loadCaptionParser } from './helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FIXTURES = path.join(__dirname, '..', '__fixtures__');
+const FIXTURES = path.join(__dirname, '..', 'fixtures', 'extension');
 
 function loadFixture(name) {
   return readFileSync(path.join(FIXTURES, name), 'utf8');

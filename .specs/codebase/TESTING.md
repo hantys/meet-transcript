@@ -96,4 +96,4 @@ curl -s -X POST http://127.0.0.1:3847/meetings \
 
 1. **Native Node test runner** (`node --test`) for `caption-parser.js` with HTML fixture
 2. **Supertest** or direct `fetch` for Express routes with in-memory DB
-3. **Fixtures** in `extension/__fixtures__/captions.html` (pattern used by similar projects)
+3. **Fixtures** in `test/fixtures/extension/` (must stay outside `extension/` — Chrome rejects `_` names)
