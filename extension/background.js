@@ -55,6 +55,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return;
       }
 
+      if (message.type === 'OPEN_VIEWER') {
+        const meetingId = message.meetingId;
+        const url = meetingId ? `${SERVER_URL}/?meeting=${meetingId}` : SERVER_URL;
+        await chrome.tabs.create({ url });
+        sendResponse({ ok: true });
+        return;
+      }
+
       sendResponse({ ok: false, error: 'tipo desconhecido' });
     } catch (error) {
       sendResponse({ ok: false, error: error.message });

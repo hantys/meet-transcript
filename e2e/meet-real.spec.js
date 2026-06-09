@@ -1,32 +1,33 @@
-import { test, expect, chromium } from '@playwright/test';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { test, expect } from '@playwright/test';
+import { openChromeSession, extractMeetCode } from './helpers/chrome-session.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const EXTENSION_PATH = path.join(__dirname, '..', 'extension');
 const MEET_URL = process.env.MEET_URL || 'https://meet.google.com/ywk-vaci-wdz';
 const API_BASE = 'http://127.0.0.1:3847';
+const meetCode = extractMeetCode(MEET_URL);
 
 test.describe('Meet real @e2e', () => {
   test('captura em reunião real com extensão e servidor', async ({ request }) => {
+    test.skip(!meetCode, `MEET_URL inválida: ${MEET_URL}`);
     test.setTimeout(120_000);
 
     const health = await request.get(`${API_BASE}/health`);
     expect(health.ok()).toBeTruthy();
 
-    const context = await chromium.launchPersistentContext(
-      path.join(__dirname, '.pw-meet-profile'),
-      {
-        headless: false,
-        args: [
-          `--disable-extensions-except=${EXTENSION_PATH}`,
-          `--load-extension=${EXTENSION_PATH}`,
-        ],
-      },
-    );
+    const session = await openChromeSession();
+    test.info().annotations.push({
+      type: 'chromeMode',
+      description: session.mode,
+    });
+
+    if (session.mode === 'isolated') {
+      test.info().annotations.push({
+        type: 'hint',
+        description: 'Para usar sua sessão logada: scripts/chrome-cdp.sh + PLAYWRIGHT_CDP_URL=http://127.0.0.1:9222',
+      });
+    }
 
     try {
-      const page = await context.newPage();
+      const { page } = session;
 
       await page.goto(MEET_URL, { waitUntil: 'domcontentloaded', timeout: 60_000 });
 
@@ -38,10 +39,10 @@ test.describe('Meet real @e2e', () => {
       if (needsLogin) {
         test.info().annotations.push({
           type: 'blocked',
-          description: 'Login Google necessário — faça login manualmente e reexecute com MEET_REAL=1',
+          description: 'Login Google necessário — use PLAYWRIGHT_CDP_URL com seu Chrome logado (ver e2e/README.md)',
         });
         await page.screenshot({ path: 'test-results/meet-real-login-required.png', fullPage: true });
-        test.skip(true, 'Login Google necessário para entrar na reunião');
+        test.skip(true, 'Login Google necessário — conecte ao Chrome da sua sessão (e2e/README.md)');
       }
 
       await page.waitForTimeout(5000);
@@ -64,12 +65,16 @@ test.describe('Meet real @e2e', () => {
         await page.waitForTimeout(8000);
       }
 
-      const inCall = /meet\.google\.com\/ywk-vaci-wdz/i.test(page.url());
+      const inCall = new RegExp(`meet\\.google\\.com/${meetCode}`, 'i').test(page.url());
       expect(inCall, `URL esperada da reunião, obtida: ${page.url()}`).toBeTruthy();
 
       await page.screenshot({ path: 'test-results/meet-real-in-call.png', fullPage: true });
 
-      const meetCode = 'ywk-vaci-wdz';
+      if (session.mode === 'cdp') {
+        const panel = page.locator('#meet-transcript-panel');
+        await expect(panel, 'Painel lateral deveria estar visível na call').toBeVisible({ timeout: 15_000 });
+      }
+
       let saved = null;
 
       for (let i = 0; i < 18; i += 1) {
@@ -105,7 +110,7 @@ test.describe('Meet real @e2e', () => {
         console.log('AVISO: sessão criada, mas sem legendas — ative CC no Meet e fale algo');
       }
     } finally {
-      await context.close();
+      await session.close();
     }
   });
 });

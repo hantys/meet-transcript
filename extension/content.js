@@ -1,5 +1,7 @@
 const { MeetCaptionParser: parser } = globalThis;
 const { MeetCaptureLogic: logic } = globalThis;
+const { MeetSidePanel: sidePanelApi } = globalThis;
+const { MeetCcEnabler: ccEnabler } = globalThis;
 
 const state = {
   observer: null,
@@ -13,6 +15,11 @@ const state = {
   lastRegionSearchAt: 0,
 };
 
+let panel = null;
+let statusPollTimer = null;
+let ccEnablerTimer = null;
+const displayLines = [];
+
 function sendMessage(payload) {
   return chrome.runtime.sendMessage(payload).catch(() => null);
 }
@@ -21,6 +28,163 @@ function resetCaptureSession() {
   Object.assign(state, logic.createCaptureState());
   clearTimeout(state.stabilityTimer);
   state.stabilityTimer = null;
+  displayLines.length = 0;
+  panel?.setLines(displayLines);
+}
+
+function syncPanelLines() {
+  if (!panel) return;
+
+  const lines = displayLines.map((line) => ({ ...line }));
+  if (state.lastText) {
+    const draft = {
+      speaker: state.lastSpeaker || '',
+      text: state.lastText,
+      isFinal: false,
+    };
+    const last = lines[lines.length - 1];
+    if (last && !last.isFinal && last.speaker === draft.speaker) {
+      lines[lines.length - 1] = draft;
+    } else if (!last || last.isFinal) {
+      lines.push(draft);
+    }
+  }
+
+  panel.setLines(lines);
+}
+
+function recordDisplayFromPlan(plan) {
+  if (plan.type === 'speaker_change') {
+    if (plan.finalize) {
+      const last = displayLines[displayLines.length - 1];
+      if (last && !last.isFinal) {
+        last.text = plan.finalize.text;
+        last.speaker = plan.finalize.speaker;
+        last.isFinal = true;
+      } else {
+        displayLines.push({
+          speaker: plan.finalize.speaker,
+          text: plan.finalize.text,
+          isFinal: true,
+        });
+      }
+    }
+    displayLines.push({
+      speaker: plan.newLine.speaker,
+      text: plan.newLine.text,
+      isFinal: false,
+    });
+    return;
+  }
+
+  if (plan.type === 'new_line') {
+    displayLines.push({
+      speaker: plan.caption.speaker,
+      text: plan.caption.text,
+      isFinal: false,
+    });
+    return;
+  }
+
+  if (plan.type === 'update') {
+    const last = displayLines[displayLines.length - 1];
+    if (last) {
+      last.text = plan.caption.text;
+      last.speaker = plan.caption.speaker;
+      if (plan.caption.isFinal) last.isFinal = true;
+    } else {
+      displayLines.push({
+        speaker: plan.caption.speaker,
+        text: plan.caption.text,
+        isFinal: Boolean(plan.caption.isFinal),
+      });
+    }
+  }
+}
+
+function refreshPanelStatus(serverOnline = null) {
+  if (!panel) return;
+  panel.setStatus({
+    serverOnline,
+    capturing: state.capturing,
+    hasCaptionRegion: Boolean(state.region && parser.hasCaptionMarkers(state.region)),
+  });
+}
+
+function mountPanel() {
+  if (panel) return panel;
+
+  panel = sidePanelApi.createPanel({
+    onStop: () => {
+      void endMeetingSession().then(() => refreshPanelStatus());
+    },
+    onResume: () => {
+      void startCapture().then(() => refreshPanelStatus());
+    },
+    onOpenViewer: () => {
+      void sendMessage({
+        type: 'OPEN_VIEWER',
+        meetingId: state.meetingId,
+      });
+    },
+  });
+
+  refreshPanelStatus();
+  return panel;
+}
+
+function startStatusPoll() {
+  if (statusPollTimer) return;
+
+  const poll = async () => {
+    const server = await sendMessage({ type: 'CHECK_SERVER' });
+    refreshPanelStatus(server?.online ?? false);
+  };
+
+  void poll();
+  statusPollTimer = setInterval(poll, 3000);
+}
+
+function stopStatusPoll() {
+  if (!statusPollTimer) return;
+  clearInterval(statusPollTimer);
+  statusPollTimer = null;
+}
+
+function startCcEnablerLoop() {
+  if (ccEnablerTimer) return;
+
+  let attempts = 0;
+  const maxAttempts = 15;
+
+  const tick = () => {
+    if (!state.capturing) return;
+
+    if (state.region && parser.hasCaptionMarkers(state.region)) {
+      stopCcEnablerLoop();
+      refreshPanelStatus();
+      return;
+    }
+
+    if (attempts >= maxAttempts) {
+      stopCcEnablerLoop();
+      return;
+    }
+
+    attempts += 1;
+    ccEnabler.tryEnable();
+    setCaptionRegion(parser.findCaptionRegion());
+    refreshPanelStatus();
+  };
+
+  tick();
+  ccEnablerTimer = setInterval(tick, 2000);
+}
+
+function stopCcEnablerLoop() {
+  if (!ccEnablerTimer) return;
+  clearInterval(ccEnablerTimer);
+  ccEnablerTimer = null;
 }
 
 async function ensureMeetingSession() {
@@ -82,6 +246,9 @@ async function finalizeIfStable() {
 }
 
 async function applyCaptionPlan(plan) {
+  recordDisplayFromPlan(plan);
+  syncPanelLines();
+
   if (plan.type === 'speaker_change') {
     await pushCaptionUpdate(plan.finalize);
     logic.applyCaptionPlan(state, plan);
@@ -118,6 +285,7 @@ function setCaptionRegion(found) {
 
   if (changed) {
     sendMessage({ type: 'CAPTION_REGION_FOUND', how: found.how });
+    refreshPanelStatus();
     if (state.observer) {
       state.observer.disconnect();
       state.observer = null;
@@ -181,6 +349,8 @@ function startPolling() {
 
 function stopCapture() {
   state.capturing = false;
+  stopCcEnablerLoop();
+  refreshPanelStatus();
 
   if (state.observer) {
     state.observer.disconnect();
@@ -205,10 +375,15 @@ async function startCapture() {
 
   setCaptionRegion(parser.findCaptionRegion());
 
+  mountPanel();
+  startStatusPoll();
+  startCcEnablerLoop();
+
   await ensureMeetingSession();
   startObserver();
   startPolling();
   scanCaptions();
+  refreshPanelStatus();
 
   return { ok: true, meetingId: state.meetingId };
 }
@@ -263,7 +438,9 @@ function isInCall() {
 }
 
 if (isInCall()) {
-  startCapture();
+  mountPanel();
+  startStatusPoll();
+  void startCapture();
 }
 
 window.addEventListener('beforeunload', () => {

@@ -61,12 +61,15 @@ A extensão não está na Chrome Web Store. Para testar localmente:
 
 ### Validar que tudo funciona
 
+Use o **mesmo Chrome** em que você está logado no Google (não um browser isolado do Playwright). Carregue a extensão em `chrome://extensions` e entre na call normalmente.
+
 1. Com `npm run server` rodando, abra o popup da extensão → deve mostrar **Servidor online**
 2. Entre numa call do Meet (`https://meet.google.com/xxx-xxxx-xxx`)
-3. Ative as **legendas (CC)** manualmente no Meet
-4. Fale ou aguarde alguém falar — o contador de linhas no popup deve subir
-5. Abra [http://127.0.0.1:3847](http://127.0.0.1:3847) e veja a transcrição em tempo real
-6. Ao sair da call, liste as reuniões salvas:
+3. Ao entrar na call, o **painel lateral** abre automaticamente à direita (estilo Tactiq)
+4. A extensão tenta ativar as legendas (CC) sozinha; se não conseguir, ative manualmente
+5. Fale ou aguarde alguém falar — a transcrição aparece no painel e no popup
+6. Use **App web** no painel ou abra [http://127.0.0.1:3847](http://127.0.0.1:3847) para ver a transcrição completa
+7. Ao sair da call, liste as reuniões salvas:
 
 ```bash
 npm run export
@@ -134,10 +137,16 @@ Cenários E2E automatizados (`e2e/`):
 - `api-flow.spec.js` — health, fluxo REST, viewer estático
 - `extension-load.spec.js` — extensão MV3 carrega e parser processa fixture HTML
 
-Teste com Meet real (login Google, não roda em CI):
+Teste com Meet real — usa **seu Chrome logado** (não browser isolado):
 
 ```bash
-MEET_URL=https://meet.google.com/sua-call npm run test:e2e -- --project=meet-real
+# Terminal 1: feche o Chrome (Cmd+Q), depois:
+./scripts/chrome-cdp.sh
+
+# Terminal 2:
+PLAYWRIGHT_CDP_URL=http://127.0.0.1:9222 \
+MEET_URL=https://meet.google.com/sua-call \
+npm run test:e2e:meet
 ```
 
 Mais detalhes em [`e2e/README.md`](e2e/README.md).
@@ -182,7 +191,7 @@ meet-transcript/
 
 ## Limitações (v1)
 
-- Legendas precisam ser ativadas manualmente no Meet (sem auto-click no botão CC)
+- Auto-ativação de CC é best-effort — o Meet pode mudar o botão a qualquer momento
 - Servidor deve estar rodando durante a reunião (sem fila offline)
 - DOM do Meet muda sem aviso — seletores podem quebrar após updates do Google
 - Sem transcrição por áudio, sincronização na nuvem ou Chrome Web Store
