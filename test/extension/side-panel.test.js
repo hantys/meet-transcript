@@ -66,14 +66,14 @@ describe('side-panel', () => {
     assert.match(line.textContent, /Capturando/);
   });
 
-  it('mostra aviso quando região CC não foi encontrada', () => {
+  it('mostra status de ativação automática quando região CC não foi encontrada', () => {
     const { api } = loadSidePanel();
     const text = api.buildStatusText({
       serverOnline: true,
       capturing: true,
       hasCaptionRegion: false,
     });
-    assert.match(text, /Ative as legendas/);
+    assert.match(text, /Ativando legendas/);
   });
 
   it('dispara callbacks de parar e abrir viewer', () => {

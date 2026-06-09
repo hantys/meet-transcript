@@ -1,4 +1,5 @@
 import { test, expect, chromium } from '@playwright/test';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -12,6 +13,7 @@ const BOOTSTRAP_SCRIPTS = [
   { dir: EXTENSION_PATH, file: 'caption-parser.js' },
   { dir: EXTENSION_PATH, file: 'capture-logic.js' },
   { dir: EXTENSION_PATH, file: 'cc-enabler.js' },
+  { dir: EXTENSION_PATH, file: 'caption-hider.js' },
   { dir: EXTENSION_PATH, file: 'side-panel.js' },
   { dir: EXTENSION_PATH, file: 'content.js' },
 ];
@@ -60,6 +62,46 @@ test.describe('Side panel E2E', () => {
     }
   });
 
+  test('legendas nativas do Meet ficam ocultas mas permanecem no DOM', async () => {
+    const context = await chromium.launchPersistentContext('', {
+      headless: true,
+      args: [
+        `--disable-extensions-except=${EXTENSION_PATH}`,
+        `--load-extension=${EXTENSION_PATH}`,
+      ],
+    });
+
+    try {
+      const page = await openMeetCallPage(context);
+      await page.waitForSelector('#meet-transcript-panel', { timeout: 10000 });
+
+      const fixture = readFileSync(
+        path.join(FIXTURES_PATH, 'captions-jsname.html'),
+        'utf8',
+      );
+      const bodyHtml = fixture.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] || '';
+      await page.evaluate((html) => {
+        document.body.insertAdjacentHTML('beforeend', html);
+      }, bodyHtml);
+
+      await page.evaluate(() => {
+        globalThis.MeetCaptionHider.hideAllKnown();
+      });
+
+      const region = page.locator('[jsname="tgaKEf"]');
+      await expect(region).toHaveCount(1);
+      await expect(region).toHaveClass(/meet-transcript-cc-hidden/);
+
+      const rows = await page.evaluate(() => {
+        const found = globalThis.MeetCaptionParser.findCaptionRegion();
+        return globalThis.MeetCaptionParser.getCaptionRows(found.region);
+      });
+      expect(rows.length).toBeGreaterThan(0);
+    } finally {
+      await context.close();
+    }
+  });
+
   test('painel não aparece fora de URL de call', async () => {
     const context = await chromium.launchPersistentContext('', {
       headless: true,
@@ -80,7 +122,7 @@ test.describe('Side panel E2E', () => {
       });
       await page.goto('https://meet.google.com/', { waitUntil: 'domcontentloaded' });
       await page.addScriptTag({ path: path.join(FIXTURES_PATH, 'chrome-mock.js') });
-      for (const file of ['caption-parser.js', 'capture-logic.js', 'cc-enabler.js', 'side-panel.js', 'content.js']) {
+      for (const file of ['caption-parser.js', 'capture-logic.js', 'cc-enabler.js', 'caption-hider.js', 'side-panel.js', 'content.js']) {
         await page.addScriptTag({ path: path.join(EXTENSION_PATH, file) });
       }
       await page.waitForTimeout(500);

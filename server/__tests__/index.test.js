@@ -30,6 +30,26 @@ describe('API routes', () => {
     assert.ok(res.body.db);
   });
 
+  it('GET /health com origem da extensão registra conexão no logger', async () => {
+    const { logger } = await import('../logger.js');
+    const lines = [];
+    const originalWrite = logger.write;
+    logger.write = (line) => lines.push(line);
+
+    try {
+      logger.reset();
+      const res = await request(app)
+        .get('/health')
+        .set('Origin', 'chrome-extension://abcdefghijklmnop');
+      assert.equal(res.status, 200);
+      assert.equal(lines.length, 1);
+      assert.match(lines[0], /extensão conectada/);
+    } finally {
+      logger.write = originalWrite;
+      logger.reset();
+    }
+  });
+
   it('POST /meetings exige url', async () => {
     const res = await request(app).post('/meetings').send({});
     assert.equal(res.status, 400);

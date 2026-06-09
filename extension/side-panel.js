@@ -20,7 +20,7 @@
 
     if (status.capturing === false) parts.push('Captura pausada');
     else if (status.hasCaptionRegion) parts.push('Capturando');
-    else parts.push('Ative as legendas (CC)');
+    else parts.push('Ativando legendas…');
 
     return parts.join(' · ');
   }
@@ -33,7 +33,7 @@
 
   function renderBlocks(lines) {
     if (!lines.length) {
-      return '<p class="mt-transcript-empty">Aguardando legendas… Ative o CC no Meet se nada aparecer.</p>';
+      return '<p class="mt-transcript-empty">Aguardando legendas… A captura é automática (CC oculto).</p>';
     }
 
     return lines

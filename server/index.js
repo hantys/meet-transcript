@@ -12,6 +12,7 @@ import {
   listMeetings,
   updateLastCaption,
 } from './db.js';
+import { logger } from './logger.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -35,7 +36,8 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(PUBLIC_DIR));
 
-app.get('/health', (_req, res) => {
+app.get('/health', (req, res) => {
+  logger.extensionConnected(req);
   res.json({ ok: true, db: getDbPath() });
 });
 
@@ -47,6 +49,7 @@ app.post('/meetings', (req, res) => {
   }
 
   const meeting = createMeeting({ meetCode, title, url });
+  logger.meetingStarted(meeting);
   res.status(201).json({ meetingId: meeting.id, meeting });
 });
 
@@ -59,6 +62,7 @@ app.post('/meetings/:id/end', (req, res) => {
   }
 
   const meeting = endMeeting(meetingId);
+  logger.meetingEnded(meeting);
   res.json({ meeting });
 });
 
@@ -110,6 +114,14 @@ app.post('/captions', (req, res) => {
     isFinal: Boolean(isFinal),
   });
 
+  logger.captionInserted({
+    meetingId: Number(meetingId),
+    sequence: Number(sequence),
+    speaker,
+    text,
+    isFinal: Boolean(isFinal),
+  });
+
   res.status(201).json({ caption });
 });
 
@@ -136,6 +148,12 @@ app.patch('/captions/last', (req, res) => {
     res.status(404).json({ error: 'nenhuma legenda para atualizar' });
     return;
   }
+
+  logger.captionUpdated({
+    meetingId: Number(meetingId),
+    text,
+    isFinal: Boolean(isFinal),
+  });
 
   res.json({ caption });
 });

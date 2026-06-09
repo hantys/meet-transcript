@@ -2,6 +2,7 @@ const { MeetCaptionParser: parser } = globalThis;
 const { MeetCaptureLogic: logic } = globalThis;
 const { MeetSidePanel: sidePanelApi } = globalThis;
 const { MeetCcEnabler: ccEnabler } = globalThis;
+const { MeetCaptionHider: captionHider } = globalThis;
 
 const state = {
   observer: null,
@@ -173,6 +174,7 @@ function startCcEnablerLoop() {
 
     attempts += 1;
     ccEnabler.tryEnable();
+    captionHider.hideAllKnown();
     setCaptionRegion(parser.findCaptionRegion());
     refreshPanelStatus();
   };
@@ -283,6 +285,8 @@ function setCaptionRegion(found) {
   state.regionHow = found.how;
   state.lastRegionSearchAt = Date.now();
 
+  captionHider.hideElement(found.region);
+
   if (changed) {
     sendMessage({ type: 'CAPTION_REGION_FOUND', how: found.how });
     refreshPanelStatus();
@@ -350,6 +354,7 @@ function startPolling() {
 function stopCapture() {
   state.capturing = false;
   stopCcEnablerLoop();
+  captionHider.stop();
   refreshPanelStatus();
 
   if (state.observer) {
@@ -377,6 +382,7 @@ async function startCapture() {
 
   mountPanel();
   startStatusPoll();
+  captionHider.start();
   startCcEnablerLoop();
 
   await ensureMeetingSession();

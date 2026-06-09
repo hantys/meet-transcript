@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'fs';
+import { readdirSync, readFileSync, statSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { describe, it } from 'node:test';
@@ -20,6 +20,21 @@ function listEntries(dir, prefix = '') {
 }
 
 describe('extension layout', () => {
+  it('declara permissão em todos os sites para o menu do Chrome', () => {
+    const manifest = JSON.parse(readFileSync(path.join(EXTENSION_DIR, 'manifest.json'), 'utf8'));
+    assert.ok(
+      manifest.host_permissions?.includes('<all_urls>'),
+      'host_permissions deve incluir <all_urls>',
+    );
+  });
+
+  it('injeta content scripts apenas no Meet', () => {
+    const manifest = JSON.parse(readFileSync(path.join(EXTENSION_DIR, 'manifest.json'), 'utf8'));
+    const matches = manifest.content_scripts?.flatMap((entry) => entry.matches || []) || [];
+    assert.ok(matches.every((pattern) => pattern.includes('meet.google.com')));
+    assert.ok(matches.some((pattern) => pattern.includes('meet.google.com')));
+  });
+
   it('não contém arquivos ou pastas com nome reservado pelo Chrome (_*)', () => {
     const reserved = listEntries(EXTENSION_DIR).filter((name) => {
       const base = name.split('/').pop();
