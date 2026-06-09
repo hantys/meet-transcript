@@ -19,6 +19,8 @@ const state = {
 let panel = null;
 let statusPollTimer = null;
 let ccEnablerTimer = null;
+let ccUiLockedOff = false;
+let lastCaptionActivityAt = 0;
 const displayLines = [];
 
 function sendMessage(payload) {
@@ -152,31 +154,48 @@ function stopStatusPoll() {
   statusPollTimer = null;
 }
 
+function markCaptionActivity() {
+  lastCaptionActivityAt = Date.now();
+}
+
+function manageCcPipeline() {
+  if (!state.capturing) return;
+
+  captionHider.hideAllKnown();
+
+  const captionsOn = ccEnabler.isCaptionsOn();
+  const hasLiveText = Boolean(state.lastText) || displayLines.length > 0;
+  const staleMs = Date.now() - (lastCaptionActivityAt || state.lastChangeAt || 0);
+
+  if (captionsOn === false && !hasLiveText && staleMs > 8000) {
+    ccEnabler.tryEnable();
+    ccUiLockedOff = false;
+  }
+
+  if (!state.region || !parser.hasCaptionMarkers(state.region)) {
+    ccEnabler.tryEnable();
+    setCaptionRegion(parser.findCaptionRegion());
+    refreshPanelStatus();
+    return;
+  }
+
+  if (hasLiveText && !ccUiLockedOff) {
+    const result = ccEnabler.tryDisable();
+    if (result.reason === 'already_off' || result.clicked) {
+      ccUiLockedOff = true;
+    }
+  }
+
+  refreshPanelStatus();
+}
+
 function startCcEnablerLoop() {
   if (ccEnablerTimer) return;
 
-  let attempts = 0;
-  const maxAttempts = 15;
-
   const tick = () => {
     if (!state.capturing) return;
-
-    if (state.region && parser.hasCaptionMarkers(state.region)) {
-      stopCcEnablerLoop();
-      refreshPanelStatus();
-      return;
-    }
-
-    if (attempts >= maxAttempts) {
-      stopCcEnablerLoop();
-      return;
-    }
-
-    attempts += 1;
-    ccEnabler.tryEnable();
-    captionHider.hideAllKnown();
-    setCaptionRegion(parser.findCaptionRegion());
-    refreshPanelStatus();
+    manageCcPipeline();
+    scanCaptions();
   };
 
   tick();
@@ -248,6 +267,7 @@ async function finalizeIfStable() {
 }
 
 async function applyCaptionPlan(plan) {
+  markCaptionActivity();
   recordDisplayFromPlan(plan);
   syncPanelLines();
 
@@ -290,11 +310,6 @@ function setCaptionRegion(found) {
   if (changed) {
     sendMessage({ type: 'CAPTION_REGION_FOUND', how: found.how });
     refreshPanelStatus();
-    if (state.observer) {
-      state.observer.disconnect();
-      state.observer = null;
-      startObserver();
-    }
   }
 
   return true;
@@ -338,7 +353,9 @@ function startObserver() {
     scanCaptions();
   });
 
-  const observeTarget = state.region || document.body;
+  const observeTarget = document.body || document.documentElement;
+  if (!observeTarget) return;
+
   state.observer.observe(observeTarget, {
     childList: true,
     subtree: true,
@@ -355,6 +372,8 @@ function stopCapture() {
   state.capturing = false;
   stopCcEnablerLoop();
   captionHider.stop();
+  ccUiLockedOff = false;
+  lastCaptionActivityAt = 0;
   refreshPanelStatus();
 
   if (state.observer) {
@@ -377,6 +396,8 @@ async function startCapture() {
 
   resetCaptureSession();
   state.capturing = true;
+  ccUiLockedOff = false;
+  lastCaptionActivityAt = 0;
 
   setCaptionRegion(parser.findCaptionRegion());
 

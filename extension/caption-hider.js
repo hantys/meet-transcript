@@ -9,7 +9,9 @@
 
   const HIDE_CSS = `
     .${HIDDEN_CLASS},
-    [jsname="tgaKEf"]:not(#${'meet-transcript-panel'}):not(#${'meet-transcript-panel'} *) {
+    [jsname="tgaKEf"]:not(#${'meet-transcript-panel'}):not(#${'meet-transcript-panel'} *),
+    [role="region"][aria-label*="egenda" i]:not(#${'meet-transcript-panel'}),
+    [role="region"][aria-label*="aption" i]:not(#${'meet-transcript-panel'}) {
       position: fixed !important;
       width: 1px !important;
       height: 1px !important;

@@ -114,4 +114,24 @@ describe('caption-parser', () => {
     assert.equal(rows[0].speaker, 'Desconhecido');
     assert.equal(rows[0].text, 'Texto sem estrutura');
   });
+
+  it('extrai legenda ao vivo do layout Meet 2026 sem avatar', () => {
+    const { parser } = loadCaptionParser(loadFixture('captions-2026-live.html'));
+    const found = parser.findCaptionRegion();
+    assert.ok(found);
+    assert.match(found.how, /aria-label="Legendas"/);
+
+    const rows = parser.getCaptionRows(found.region);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].speaker, 'Pedro Fausto');
+    assert.equal(rows[0].text, 'Make a massive improvement in the product today.');
+  });
+
+  it('ignora chrome "Ir para o fim" na região de legendas', () => {
+    const { parser } = loadCaptionParser(loadFixture('captions-2026-live.html'));
+    const { region } = parser.findCaptionRegion();
+    const rows = parser.getCaptionRows(region);
+    assert.doesNotMatch(rows[0].text, /ir para o fim/i);
+    assert.doesNotMatch(rows[0].text, /arrow_downward/i);
+  });
 });

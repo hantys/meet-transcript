@@ -57,9 +57,26 @@
     return { clicked: true, reason: 'clicked' };
   }
 
+  function tryDisable(root = document) {
+    const button = findCaptionsButton(root);
+    if (!button) return { clicked: false, reason: 'button_not_found' };
+    if (!isPressed(button)) return { clicked: false, reason: 'already_off' };
+
+    button.click();
+    return { clicked: true, reason: 'clicked' };
+  }
+
+  function isCaptionsOn(root = document) {
+    const button = findCaptionsButton(root);
+    if (!button) return null;
+    return isPressed(button);
+  }
+
   global.MeetCcEnabler = {
     findCaptionsButton,
     tryEnable,
+    tryDisable,
+    isCaptionsOn,
     matchesCcLabel,
     isPressed,
   };

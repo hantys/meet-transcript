@@ -62,4 +62,30 @@ describe('cc-enabler', () => {
     assert.equal(result.clicked, false);
     assert.equal(result.reason, 'button_not_found');
   });
+
+  it('desativa legendas quando estão ligadas', () => {
+    const html = readFileSync(path.join(FIXTURES, 'meet-toolbar-cc-on.html'), 'utf8');
+    const { enabler, window } = loadCcEnabler(html);
+    let clicked = false;
+    const button = enabler.findCaptionsButton();
+    button.addEventListener('click', () => {
+      clicked = true;
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-label', 'Ativar legendas');
+    });
+
+    const result = enabler.tryDisable();
+    assert.equal(result.clicked, true);
+    assert.equal(clicked, true);
+    assert.equal(enabler.isCaptionsOn(), false);
+    assert.ok(window);
+  });
+
+  it('não clica para desativar quando legendas já estão desligadas', () => {
+    const html = readFileSync(path.join(FIXTURES, 'meet-toolbar-cc.html'), 'utf8');
+    const { enabler } = loadCcEnabler(html);
+    const result = enabler.tryDisable();
+    assert.equal(result.clicked, false);
+    assert.equal(result.reason, 'already_off');
+  });
 });
